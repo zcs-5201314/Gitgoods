@@ -1,0 +1,12 @@
+{
+  "name": "warmpaw-sqlite",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "start": "node server.cjs",
+    "test": "node test.cjs"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

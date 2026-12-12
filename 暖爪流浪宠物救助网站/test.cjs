@@ -1,0 +1,31 @@
+const assert=require('node:assert/strict');
+const base='http://localhost:3000';
+async function call(route,body,cookie=''){const r=await fetch(base+route,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json',Cookie:cookie},body:body===undefined?undefined:JSON.stringify(body)});const data=await r.json();return{status:r.status,data,cookie:r.headers.get('set-cookie')?.split(';')[0]};}
+async function run(){
+ const read=(k,c)=>call('/api/read?key='+k,undefined,c);
+ const admin=await call('/api/login',{account:'admin',password:'123456'});assert.equal(admin.status,200);
+ const prefix='test'+Date.now();for(const name of [prefix+'a',prefix+'b'])assert.equal((await call('/api/register',{username:name,email:name+'@test.com',password:'test123456'})).status,200);
+ const a=await call('/api/login',{account:prefix+'a',password:'test123456'}),b=await call('/api/login',{account:prefix+'b',password:'test123456'});
+ const key='nuangzhao_records',before=(await read(key,admin.cookie)).data;
+ for(const [session,id]of[[a,prefix+'a'],[b,prefix+'b']])assert.equal((await call('/api/write',{k:key,value:[{id,owner:'spoof',name:id,phone:'13812345678',status:'已通过'}]},session.cookie)).status,200);
+ const own=(await read(key,a.cookie)).data;assert.equal(own.length,1);assert.equal(own[0].owner,prefix+'a');assert.equal(own[0].status,'待审核');assert.equal((await call('/api/write',{k:'nuangzhao_pets_v2',value:[]},a.cookie)).status,403);
+ assert.equal((await call('/api/read?key=warmpaw_users')).status,403);
+ const pets=(await read('nuangzhao_pets_v2',admin.cookie)).data;
+ assert.equal(pets.length,25);assert(pets.every(x=>x.img.startsWith('/image/')),'all seed images local');
+ const fs=require('node:fs'),root=__dirname+'/';
+ const count=()=>fs.readdirSync(root+'image').length,originalCount=count();
+ const bytes=fs.readFileSync(root+pets[0].img),dataUrl='data:image/jpeg;base64,'+bytes.toString('base64');
+ const dup=[...pets,{...pets[0],id:prefix,img:dataUrl}];assert.equal((await call('/api/write',{k:'nuangzhao_pets_v2',value:dup},admin.cookie)).status,200);
+ assert.equal(count(),originalCount,'same uploaded bytes must not create duplicate');
+ const imported=(await read('nuangzhao_pets_v2',admin.cookie)).data;assert.equal(imported.at(-1).img,pets[0].img);
+ dup.at(-1).img='https://images.unsplash.com/photo-1543466835-00a7907e9de1?w=600&q=80';assert.equal((await call('/api/write',{k:'nuangzhao_pets_v2',value:dup},admin.cookie)).status,200);assert.equal(count(),originalCount,'URL import must reuse existing content');
+ assert.equal((await call('/api/write',{k:'nuangzhao_pets_v2',value:pets},admin.cookie)).status,200);
+ const donationId=prefix+'donation';assert.equal((await call('/api/write',{k:'nz_donations_v2',value:[{id:donationId,name:prefix+'a',amount:10,owner:'spoof'}]},a.cookie)).status,200);
+ const notices=(await read('nz_notices_global',admin.cookie)).data;assert.equal((await call('/api/write',{k:'nz_notices_global',value:[...notices,{id:prefix+'notice',sourceId:donationId,owner:prefix+'a',content:'test'}]},admin.cookie)).status,200);
+ assert.equal((await call('/api/deactivate',{},a.cookie)).status,200);assert.equal((await read('warmpaw_current_user',a.cookie)).data,null);
+ assert(!(await read('nz_donations_v2',admin.cookie)).data.some(x=>x.id===donationId));assert.deepEqual((await read('nz_notices_global',admin.cookie)).data,notices);
+ assert.equal((await read(key,b.cookie)).data.length,1);assert.equal((await call('/api/login',{account:prefix+'a',password:'test123456'})).status,401);
+ assert.equal((await call('/api/deactivate',{},b.cookie)).status,200);assert.deepEqual((await read(key,admin.cookie)).data,before);
+ assert.equal((await fetch(base+'/data/warmpaw.sqlite')).status,404);assert.equal((await fetch(base+'/seed.cjs')).status,404);
+ console.log('PASS: seed images, login/register, ownership enforcement, permission checks, duplicate image reference, cascade deletion, session invalidation, other-user preservation, database isolation');
+}run().catch(e=>{console.error(e);process.exitCode=1;});

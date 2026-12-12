@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>暖爪救助 · 流浪宠物救助平台</title>
+  <link rel="icon" type="image/svg+xml" href="/image/28e374eb5ddcfd3058d9f3beaad5acf3d9284aa31d3afd4dd05ec25e3a9aeacb.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <link rel="stylesheet" href="Pet.css">
+</head>
+<body>
+
+<!-- ================= 导航栏 ================= -->
+<nav class="nav">
+  <div class="nav-inner">
+    <a class="logo" href="#" onclick="goPage('home');return false;">
+      <span class="logo-mark"></span> 暖爪救助
+    </a>
+    <div class="nav-links">
+      <a href="#" onclick="goPage('home');return false;">首页</a>
+      <a href="#" onclick="goPage('pets');return false;">宠物信息</a>
+      <a href="#" onclick="goPage('rescue');return false;">救助互动</a>
+      <a href="#" onclick="goPage('articles');return false;">资讯</a>
+      <a href="#" onclick="goPage('about');return false;">关于我们</a>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div class="msg-wrap" id="msg-wrap">
+        <button class="msg-btn" onclick="toggleMsgPanel(event)" title="消息通知"><i class="fas fa-bell"></i><span class="msg-badge" id="msg-badge">0</span></button>
+        <div class="msg-panel" id="msg-panel">
+          <div class="msg-panel-head">
+            <div class="msg-panel-title">系统公告</div>
+            <div class="msg-panel-sub">最新平台更新与申报审核通知</div>
+          </div>
+          <div class="msg-tabs">
+            <button class="msg-tab active" data-tab="system" onclick="switchMsgTab('system', this)">系统通知</button>
+            <button class="msg-tab" data-tab="audit" onclick="switchMsgTab('audit', this)">审核结果通知</button>
+          </div>
+          <div class="msg-list" id="msg-list"></div>
+        </div>
+      </div>
+      <div class="msg-wrap" id="donate-wrap">
+        <button class="donate-btn" onclick="toggleDonatePanel(event)"><i class="fas fa-hand-holding-heart"></i> <span class="txt">捐赠公示</span></button>
+        <div class="msg-panel donate-panel" id="donate-panel">
+          <div class="msg-panel-head">
+            <div class="msg-panel-title"><i class="fas fa-hand-holding-heart" style="color:var(--accent);margin-right:6px;"></i>捐赠公示</div>
+            <div class="msg-panel-sub" id="donate-month" onclick="toggleDonateMonthDropdown(event)" style="cursor:pointer;">最新平台捐赠物资与款项</div>
+          </div>
+          <div class="donate-month-dd" id="donate-month-dropdown" style="display:none;"></div>
+          <div class="donate-view" id="donate-view">
+            <div class="donate-track" id="donate-track"></div>
+          </div>
+          <div class="donate-foot">捐赠人信息已做脱敏处理 · 鼠标悬停可暂停滚动</div>
+        </div>
+      </div>
+        <div class="msg-wrap" id="user-menu">
+          <button class="nav-admin" id="user-auth-btn" onclick="onUserAuthBtnClick(event);return false;"><i class="fas fa-user" style="margin-right: 6px;"></i> 登录 / 注册</button>
+          <div class="user-menu-panel" id="user-menu-panel">
+            <div class="user-menu-item" id="user-menu-admin" onclick="enterAdminFromMenu()"><i class="fas fa-sliders-h" style="margin-right:8px;"></i>后台管理</div>
+            <div class="user-menu-item" id="user-menu-records" onclick="goMyRecords()"><i class="fas fa-clipboard-list" style="margin-right:8px;"></i>救助与捐赠记录</div>
+            <div class="user-menu-item" id="user-menu-deactivate" onclick="askDeactivate()"><i class="fas fa-user-times" style="margin-right:8px;"></i>注销账号</div>
+            <div class="user-menu-item" id="user-menu-logout" onclick="askLogout()"><i class="fas fa-sign-out-alt" style="margin-right:8px;"></i>退出登录</div>
+          </div>
+        </div>
+    </div>
+  </div>
+</nav>
+
+<!-- ================= 首页 ================= -->
+<main id="page-home" class="page active">
+  <div class="container">
+    <section class="hero">
+      <div>
+        <h1>让每一只流浪的<br>毛孩子，都被<em>温柔以待</em></h1>
+        <p>我们相信，救助不是一时的怜悯，而是一份长期的承诺。从发现、医疗到领养，暖爪陪你走完每一步。</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#" onclick="goPage('pets');return false;"><i class="fas fa-heart"></i> 查看待领养宠物</a>
+          <a class="btn btn-outline" href="#" onclick="goPage('rescue');return false;"><i class="fas fa-hands-helping"></i> 申报流浪宠物</a>
+        </div>
+      </div>
+      <div class="hero-visual hero-carousel" id="hero-carousel">
+        <div class="hero-slides" id="hero-slides"></div>
+        <div class="hero-dots" id="hero-dots"></div>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top:0;">
+      <div class="stats-bar">
+        <div class="stat-item"><div class="stat-num" id="stat-adopted">0</div><div class="stat-label">成功领养</div></div>
+        <div class="stat-item"><div class="stat-num" id="stat-rescued">0</div><div class="stat-label">救助中</div></div>
+        <div class="stat-item"><div class="stat-num" id="stat-volunteer">0</div><div class="stat-label">志愿者</div></div>
+      </div>
+    </section>
+
+
+     <!-- ===== 最新动态 ===== -->
+    <section class="section">
+      <div class="section-title"><i class="fas fa-newspaper" style="color: var(--accent); margin-right: 10px;"></i> 最新救助动态</div>
+      <div class="section-sub">救助知识与成功案例分享</div>
+      <div class="article-list" id="home-article-list"></div>
+    </section>
+
+    <!-- ===== 公益活动公告模块 ===== -->
+    <section class="section" style="padding-top:0;">
+      <div class="section-title"><i class="fas fa-bullhorn" style="color: var(--accent); margin-right: 10px;"></i> 公益活动公告</div>
+      <div class="section-sub">最新公益项目与活动预告，欢迎参与</div>
+      <div class="announcement-grid" id="home-announcement-grid"></div>
+    </section>
+
+    <!-- ===== 待领养 ===== -->
+    <section class="section">
+      <div class="section-title"><i class="fas fa-home" style="color: var(--accent); margin-right: 10px;"></i> 待领养的小家伙<a href="#" onclick="goPage('pets');return false;" style="margin-left:auto;font-size:0.9rem;font-weight:500;color:var(--ink-soft);white-space:nowrap;">了解更多 <i class="fas fa-arrow-right"></i></a></div>
+      <div class="section-sub">它们都在等待一个永远的家</div>
+      <div class="pet-grid" id="home-pet-grid"></div>
+    </section>
+
+    <!-- ===== 待救助 ===== -->
+    <section class="section" id="home-rescue-section">
+      <div class="section-title"><i class="fas fa-first-aid" style="color: #B8873F; margin-right: 10px;"></i> 待救助的毛孩子<a href="#" onclick="goPage('pets');return false;" style="margin-left:auto;font-size:0.9rem;font-weight:500;color:var(--ink-soft);white-space:nowrap;">了解更多 <i class="fas fa-arrow-right"></i></a></div>
+      <div class="section-sub">它们急需医疗或临时安置，请伸出援手</div>
+      <div class="pet-grid" id="home-rescue-grid"></div>
+    </section>
+
+  </div>
+</main>
+
+<!-- ================= 宠物信息 ================= -->
+<main id="page-pets" class="page">
+  <div class="container section">
+    <div class="section-title">宠物信息</div>
+    <div class="section-sub">待领养与待救助的毛孩子</div>
+    <div class="filter-bar">
+      <select id="filter-status" onchange="renderPetsPage()">
+        <option value="all">全部状态</option>
+        <option value="待领养">待领养</option>
+        <option value="待救助">待救助</option>
+      </select>
+      <select id="filter-species" onchange="renderPetsPage()">
+        <option value="all">全部物种</option>
+        <option value="狗">狗</option>
+        <option value="猫">猫</option>
+        <option value="兔">兔</option>
+        <option value="羊">羊</option>
+        <option value="浣熊">浣熊</option>
+        <option value="刺猬">刺猬</option>
+        <option value="豚鼠">豚鼠</option>
+        <option value="鹦鹉">鹦鹉</option>
+        <option value="雪貂">雪貂</option>
+        <option value="其他">其他</option>
+      </select>
+      <select id="filter-age" onchange="renderPetsPage()">
+        <option value="all">全部年龄</option>
+        <option value="幼年">幼年（1岁以下）</option>
+        <option value="成年">成年（1-7岁）</option>
+        <option value="老年">老年（7岁以上）</option>
+      </select>
+      <input type="text" id="filter-search" placeholder="搜索名字..." oninput="renderPetsPage()">
+    </div>
+    <div class="pet-grid" id="pets-page-grid"></div>
+    <!-- 宠物信息分页条 -->
+    <div id="front-pet-pager" class="front-pager"></div>
+  </div>
+</main>
+
+<!-- ================= 救助互动 ================= -->
+<main id="page-rescue" class="page">
+  <div class="container section">
+    <div class="section-title">救助互动</div>
+    <div class="section-sub">发现流浪动物、申请领养或加入志愿者</div>
+    <div style="display:flex; gap:10px; margin-bottom:36px; flex-wrap:wrap;">
+      <button class="admin-tab active" style="background: var(--surface); border-color: var(--border); color: var(--ink);" data-form="stray" onclick="switchRescueForm('stray', this)"><i class="fas fa-map-marker-alt" style="margin-right: 6px;"></i> 发现流浪宠物</button>
+      <button class="admin-tab" style="background: var(--surface); border-color: var(--border); color: var(--ink-soft);" data-form="adopt" onclick="switchRescueForm('adopt', this)"><i class="fas fa-home" style="margin-right: 6px;"></i> 领养申请</button>
+      <button class="admin-tab" style="background: var(--surface); border-color: var(--border); color: var(--ink-soft);" data-form="volunteer" onclick="switchRescueForm('volunteer', this)"><i class="fas fa-hand-holding-heart" style="margin-right: 6px;"></i> 志愿者报名</button>
+    </div>
+
+    <!-- 发现流浪宠物 -->
+    <div id="form-stray" class="form-card">
+      <form onsubmit="handleStraySubmit(event)" novalidate>
+        <div class="form-group">
+          <label>发现地点 <span class="req">*</span></label>
+          <input type="text" name="location" required placeholder="例如：xx省xx市xx区/镇/村xx号" minlength="9"
+                 data-rule="请填写详细位置信息尽可能精确到门牌号(至少到区/镇/村)"
+                 data-error="请详细填写发现地点">
+          <div class="tooltip"></div>
+          <div class="error-msg"></div>
+        </div>
+        <div class="form-group">
+          <label>宠物类型 <span class="req">*</span></label>
+          <select name="species" required data-rule="请选择发现的动物类型" data-error="请选择宠物类型">
+            <option value="">请选择</option>
+            <option>狗</option>
+            <option>猫</option>
+            <option>兔</option>
+            <option>羊</option>
+            <option>浣熊</option>
+            <option>刺猬</option>
+            <option>豚鼠</option>
+            <option>鹦鹉</option>
+            <option>雪貂</option>
+            <option>其他</option>
+          </select>
+          <div class="tooltip"></div>
+          <div class="error-msg"></div>
+        </div>
+        <div class="form-group">
+          <label>状况描述 <span class="req">*</span></label>
+          <textarea name="desc" required placeholder="描述宠物外观、精神状态、是否有伤病等..." minlength="5"
+                    data-rule="请尽量详细描述宠物的实际状况"
+                    data-error="此项为必填项，需正确填写详细状况"></textarea>
+          <div class="tooltip"></div>
+          <div class="error-msg"></div>
+        </div>
+        <div class="form-group">
+          <label>你的名字 <span class="req">*</span></label>
+          <input type="text" name="name" required placeholder="请输入真实姓名" minlength="2" maxlength="10"
+                 data-rule="请输入您的真实姓名，方便工作人员联系核实(2-10个字符的中文或者英文名字)"
+                 data-error="填写错误，请检查后重新输入，">
+          <div class="tooltip"></div>
+          <div class="error-msg"></div>
+        </div>
+        <div class="form-group">
+          <label>你的联系方式 <span class="req">*</span></label>
+          <input type="tel" name="phone" required placeholder="请输入手机号码" pattern="1[3-9]\d{9}"
+                 data-rule="请输入11位有效的大陆手机号码"
+                 data-error="手机号格式错误，请检查后重新输入,方便工作人员联系核实">
+          <div class="tooltip"></div>
+          <div class="error-msg"></div>
+          <div class="form-hint">方便志愿者或工作人员联系您核实情况，个人信息将进行保密。</div>
+        </div>
+        <button type="submit" class="btn btn-primary">提交申报</button>
+        <div class="form-msg" id="msg-stray" style="margin-top:18px;margin-bottom:0;"></div>
+      </form>
+    </div>
+
+    <!-- 领养申请 -->
+    <div id="form-adopt" class="form-card" style="display:none;">
+      <form onsubmit="handleAdoptSubmit(event)" novalidate>
+        <div class="form-group">
+          <label>你的姓名 <span class="req">*</span></label>
+          <input type="text" name="name" required placeholder="请输入真实姓名" minlength="2" maxlength="10"
+                 data-rule="请输入您的真实姓名，方便工作人员联系核实(2-10个字符的中文或者英文名字)"
+                 data-error="姓名格式不正确，请检查后重新输入">
+          <div class="tooltip"></div>
+          <div class="error-msg"></div>
+        </div>
+        <div class="form-group">
+          <label>联系电话 <span class="req">*</span></label>
+          <input type="tel" name="phone" required placeholder="请输入手机号码" pattern="1[3-9]\d{9}"
+                 data-rule="请输入11位有效的大陆手机号码"
+                 data-error="手机号格式错误，请检查后重新输入,方便工作人员联系核实">
+          <div class="tooltip"></div>
+          <div class="error-msg"></div>
+        </div>
+        <div class="form-group">
+          <label>意向宠物 <span class="req">*</span></label>
+          <select name="pet" required id="adopt-pet-select" data-rule="请选择你想领养的宠物" data-error="请选择意向宠物">
+            <option value="">请选择待领养宠物</option>
+          </select>
+          <div class="tooltip"></div>
+          <div class="error-msg"></div>
+        </div>
+        <div class="form-group">
+          <label>养宠经验 <span class="req">*</span></label>
+          <select name="exp" required data-rule="请选择你的养宠经验" data-error="请选择养宠经验">
+            <option value="">请选择</option>
+            <option>无经验</option>
+            <option>养过猫狗</option>
+            <option>目前正在养宠</option>
+          </select>
+          <div class="tooltip"></div>
+          <div class="error-msg"></div>
+        </div>
+        <div class="form-group">
+          <label>领养条件说明（居住环境、家庭成员态度等） <span class="req">*</span></label>
+          <textarea name="note" required placeholder="请详细填写领养的条件情况帮助我们进一步评估核实" minlength="5"
+                    data-rule="至少填写居住环境、家庭成员态度、经济条件等详细情况"
+                    data-error="请详细填写领养的条件情况"></textarea>
+          <div class="tooltip"></div>
+          <div class="error-msg"></div>
+        </div>
+        <button type="submit" class="btn btn-primary">提交领养申请</button>
+        <div class="form-msg" id="msg-adopt" style="margin-top:18px;margin-bottom:0;"></div>
+      </form>
+    </div>
+
+    <!-- 志愿者报名 -->
+    <div id="form-volunteer" class="form-card" style="display:none;">
+      <form onsubmit="handleVolunteerSubmit(event)" novalidate>
+        <div class="form-group">
+          <label>你的姓名 <span class="req">*</span></label>
+          <input type="text" name="name" required placeholder="请输入真实姓名" minlength="2" maxlength="10"
+                 data-rule="请输入您的真实姓名，方便工作人员联系核实(2-10个字符的中文或者英文名字)"
+                 data-error="姓名格式不正确,请检查后重新输入">
+          <div class="tooltip"></div>
+          <div class="error-msg"></div>
+        </div>
+        <div class="form-group">
+          <label>联系电话 <span class="req">*</span></label>
+          <input type="tel" name="phone" required placeholder="请输入手机号码" pattern="1[3-9]\d{9}"
+                 data-rule="请输入11位有效的大陆手机号码"
+                 data-error="手机号格式错误，请检查后重新输入，方便工作人员联系核实">
+          <div class="tooltip"></div>
+          <div class="error-msg"></div>
+        </div>
+        <div class="form-group">
+          <label>可参与方向 <span class="req">*</span></label>
+          <select name="role" required data-rule="请选择你可以参与的志愿方向" data-error="请选择参与方向">
+            <option value="">请选择</option>
+            <option>临时寄养</option>
+            <option>运输接送</option>
+            <option>现场救助</option>
+            <option>线上宣传</option>
+          </select>
+          <div class="tooltip"></div>
+          <div class="error-msg"></div>
+        </div>
+        <div class="form-group">
+          <label>可服务时间 <span class="req">*</span></label>
+          <input type="text" name="time" required placeholder="例如：周末全天 / 工作日晚间" minlength="4"
+                 data-rule="至少填写一个合适的空闲时间"
+                 data-error="请填写可服务时间">
+          <div class="tooltip"></div>
+          <div class="error-msg"></div>
+        </div>
+        <button type="submit" class="btn btn-primary">提交报名</button>
+        <div class="form-msg" id="msg-volunteer" style="margin-top:18px;margin-bottom:0;"></div>
+      </form>
+    </div>
+  </div>
+</main>
+
+<!-- ================= 资讯 ================= -->
+<main id="page-articles" class="page">
+  <div class="container section">
+    <div class="section-title">资讯</div>
+    <div class="section-sub">救助知识、成功案例与公益报道</div>
+    <div class="article-list" id="articles-page-list"></div>
+    <!-- 资讯分页条：每页20条后出现 -->
+    <div id="front-article-pager" class="front-pager"></div>
+  </div>
+</main>
+
+<!-- ================= 关于我们 ================= -->
+<main id="page-about" class="page">
+  <div class="container section">
+    <div class="section-title">关于我们</div>
+    <div class="section-sub">一群想让世界变好一点点的人</div>
+    <div class="about-grid">
+      <div class="about-block">
+        <h3>我们是谁</h3>
+        <p>暖爪救助成立于 2026 年，是一支由上班族、兽医和学生组成的民间志愿团队。我们没有豪华的基地，但有一群愿意在深夜接电话、在雨天出门找狗的人。</p>
+        <p>我们不做“悲情营销”，只希望用透明、可持续的方式，让更多流浪动物获得第二次机会。</p>
+        <h3 style="margin-top:32px;">救助流程</h3>
+        <ul>
+          <li>接到申报 → 工作人员或志愿者核实</li>
+          <li>现场救助 → 送医检查</li>
+          <li>临时寄养 → 行为评估</li>
+          <li>开放领养 → 回访跟进</li>
+        </ul>
+      </div>
+      <div class="about-block">
+        <h3>联系方式</h3>
+        <div class="contact-row"><span class="icon"><i class="fas fa-phone-alt"></i></span> 救助热线：400-820-1234（10:00-20:00）</div>
+        <div class="contact-row"><span class="icon"><i class="fas fa-envelope"></i></span> 邮箱：nuanzhuajiuzhu@help.org</div>
+        <div class="contact-row"><span class="icon"><i class="fas fa-map-pin"></i></span> 合作医院：暖爪定点医院（XX 区 XX 路 88 号）</div>
+        <h3 style="margin-top:32px;">捐赠渠道</h3>
+        <p>所有捐赠物资与款项均公示于每月简报，接受监督。</p>
+        <ul>
+          <li><strong>物资捐赠</strong>：猫狗粮、旧毛毯、航空箱（请先电话确认）</li>
+          <li><strong>医疗基金</strong>：对公账户 6222 **** **** 8910（备注“医疗”）</li>
+          <li><strong>月度支持</strong>：50 元 / 月，覆盖一只救助犬的基础驱虫与口粮</li>
+        </ul>
+        <p style="margin-top:20px; font-size:0.85rem;">如需捐赠票据，请邮件联系并附上转账截图。</p>
+        <div style="margin-top:18px;">
+          <button class="btn btn-primary" style="padding:11px 28px;font-size:0.9rem;" onclick="goPage('donate')"><i class="fas fa-hand-holding-heart" style="margin-right:6px;"></i> 我要捐赠</button>
+          <p style="margin-top:10px; font-size:0.8rem; color:var(--ink-soft);">点击填写捐赠信息，提交后由工作人员核实审核。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ================= 捐赠信息填写页 ================= -->
+<main id="page-donate" class="page">
+  <div class="container section" style="max-width:720px;">
+    <div class="section-title"><i class="fas fa-hand-holding-heart" style="color:var(--accent);margin-right:10px;"></i>我要捐赠</div>
+    <div class="section-sub">填写捐赠信息，提交后由工作人员或志愿者协同核实审核，审核通过后并核实捐赠项目实际有效的情况下将在「捐赠公示」中展示，感谢你的支持与理解！</div>
+    <div class="form-card">
+      <form id="donate-form" onsubmit="handleDonateSubmit(event)" novalidate>
+        <div class="form-group">
+          <label>捐赠人姓名 <span class="req">*</span></label>
+          <input type="text" id="d-name" required placeholder="请输入真实姓名">
+          <div class="error-msg"></div>
+        </div>
+        <div class="form-group">
+          <label>联系电话 <span class="req">*</span></label>
+          <input type="tel" id="d-phone" required placeholder="请输入手机号码">
+          <div class="error-msg"></div>
+        </div>
+        <div class="form-group">
+          <label>捐赠方式 <span class="req">*</span></label>
+          <select id="d-kind" style="width:100%;" onchange="updateDonateAmtLabel()">
+            <option value="款项">款项</option>
+            <option value="物资">物资</option>
+          </select>
+          <div class="error-msg"></div>
+        </div>
+        <div class="form-group">
+          <label>捐赠项目 <span class="req">*</span></label>
+          <input type="text" id="d-item" required placeholder="请输入捐赠的项目" maxlength="50">
+          <div class="error-msg"></div>
+        </div>
+        <div class="form-group">
+          <label id="d-amt-label">金额（元）<span class="req">*</span></label>
+          <input type="number" id="d-amount" required min="1" placeholder="请输入款项金额">
+          <div class="error-msg"></div>
+        </div>
+        <div style="display:flex;gap:14px;margin-top:28px;flex-wrap:wrap;">
+          <button type="submit" class="btn btn-primary" style="padding:12px 34px;font-size:.95rem;"><i class="fas fa-paper-plane" style="margin-right:6px;"></i> 提交捐赠</button>
+          <button type="button" class="btn btn-outline" style="padding:12px 30px;font-size:.95rem;" onclick="goPage('about')">返回</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</main>
+
+<!-- 捐赠提交成功弹窗 -->
+<div class="modal-mask" id="donate-success-mask">
+  <div class="modal" style="max-width:420px;text-align:center;padding:34px 28px;">
+    <div style="width:60px;height:60px;margin:0 auto 16px;border-radius:50%;background:rgba(196,98,63,.15);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:1.7rem;"><i class="fas fa-check"></i></div>
+    <div style="font-size:1.25rem;font-weight:700;margin-bottom:10px;">提交成功！</div>
+    <div style="color:var(--ink-soft);font-size:.95rem;margin-bottom:24px;">请等待工作人员与你核实情况</div>
+    <button class="btn btn-primary" style="padding:10px 30px;font-size:.9rem;" onclick="document.getElementById('donate-success-mask').classList.remove('open')">我知道了</button>
+  </div>
+</div>
+
+<main id="page-myRecords" class="page">
+  <div class="container section">
+    <div class="section-title"><i class="fas fa-clipboard-list" style="color:var(--accent);margin-right:10px;"></i>我的救助与捐赠记录</div>
+    <div class="section-sub">这里汇总了您提交过的救助表单与捐赠贡献记录</div>
+
+    <!-- 统计概览 -->
+    <div style="display:flex; gap:16px; flex-wrap:wrap; margin:28px 0;">
+      <div class="rec-stat-card"><div class="rec-stat-num" id="rec-stat-rescue">0</div><div class="rec-stat-label">救助提交</div></div>
+      <div class="rec-stat-card"><div class="rec-stat-num" id="rec-stat-donate">0</div><div class="rec-stat-label">捐赠笔数</div></div>
+      <div class="rec-stat-card"><div class="rec-stat-num" id="rec-stat-amount">&yen;0</div><div class="rec-stat-label">累计捐赠款项</div></div>
+      <div class="rec-stat-card"><div class="rec-stat-num" id="rec-stat-goods">0<span class="rec-stat-unit">件</span></div><div class="rec-stat-label">累计捐赠物资件数</div></div>
+    </div>
+
+    <!-- 分类切换 -->
+    <div style="display:flex; gap:10px; margin-bottom:28px; flex-wrap:wrap;" id="rec-tabs">
+      <button class="admin-tab active" data-rt="all" onclick="switchRecordTab(this)">全部记录</button>
+      <button class="admin-tab" data-rt="rescue" onclick="switchRecordTab(this)">救助记录</button>
+      <button class="admin-tab" data-rt="donate" onclick="switchRecordTab(this)">捐赠记录</button>
+    </div>
+
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr><th>类型</th><th>事项</th><th>详情</th><th>金额/件数</th><th>提交时间</th><th>状态</th></tr>
+        </thead>
+        <tbody id="rec-body"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<!-- ================= 后台管理 ================= -->
+<main id="page-admin" class="page">
+  <div class="container section">
+    <div class="admin-header">
+      <div>
+        <div class="section-title" style="margin-bottom:2px;">后台管理</div>
+        <div class="section-sub" style="margin-bottom:0;">数据变更会同步至前台展示</div>
+      </div>
+      <button class="btn btn-outline" style="padding:10px 24px;font-size:0.85rem;" onclick="goPage('home')"><i class="fas fa-arrow-left" style="margin-right: 6px;"></i> 返回前台</button>
+    </div>
+    <div class="admin-tabs">
+      <button class="admin-tab active" data-admin="pets" onclick="switchAdminTab('pets', this)">宠物管理</button>
+      <button class="admin-tab" data-admin="articles" onclick="switchAdminTab('articles', this)">资讯管理</button>
+      <button class="admin-tab" data-admin="records" onclick="switchAdminTab('records', this)">救助/捐赠申请管理</button>
+      <button class="admin-tab" data-admin="users" onclick="switchAdminTab('users', this)">用户管理</button>
+      <button class="admin-tab" data-admin="notices" onclick="switchAdminTab('notices', this)">系统公告管理</button>
+    </div>
+
+    <!-- 宠物管理面板 -->
+    <div id="admin-pets-panel">
+      <div class="admin-select-bar">
+        <label class="sel-all-label" id="sel-all-lbl-pets"><input type="checkbox" id="sel-all-pets" onchange="onToggleSelAll('pets', this.checked)"> 全选</label>
+        <button type="button" id="btn-cancel-pets" class="btn-sel-cancel" style="display:none;" onclick="onCancelSel('pets')">取消</button>
+        <button type="button" id="btn-del-pets" class="btn-sel-del" style="display:none;" onclick="batchDeleteSel('pets')">删除</button>
+        <span class="sel-count" id="sel-count-pets"></span>
+      </div>
+      <div class="admin-toolbar">
+        <button class="btn btn-primary" style="padding:10px 24px;font-size:0.85rem;" onclick="openPetModal()"><i class="fas fa-plus" style="margin-right: 6px;"></i> 新增宠物</button>
+        <input type="text" id="search-pets" class="admin-search" placeholder="搜索宠物名称/品种..." oninput="renderAdminPets()">
+      </div>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th class="sel-th" id="th-sel-pets" style="display:none;">选择</th><th>名称</th><th>物种</th><th>品种</th><th>年龄</th><th>状态</th><th>健康</th><th>操作</th></tr></thead>
+          <tbody id="admin-pet-tbody"></tbody>
+        </table>
+      </div>
+      <div id="admin-pet-pager" class="admin-pager"></div>
+    </div>
+
+    <!-- 资讯管理面板 -->
+    <div id="admin-articles-panel" style="display:none;">
+      <div class="admin-select-bar">
+        <label class="sel-all-label" id="sel-all-lbl-articles"><input type="checkbox" id="sel-all-articles" onchange="onToggleSelAll('articles', this.checked)"> 全选</label>
+        <button type="button" id="btn-cancel-articles" class="btn-sel-cancel" style="display:none;" onclick="onCancelSel('articles')">取消</button>
+        <button type="button" id="btn-del-articles" class="btn-sel-del" style="display:none;" onclick="batchDeleteSel('articles')">删除</button>
+        <span class="sel-count" id="sel-count-articles"></span>
+      </div>
+      <div class="admin-toolbar">
+        <button class="btn btn-primary" style="padding:10px 24px;font-size:0.85rem;" onclick="openArticleModal()"><i class="fas fa-plus" style="margin-right: 6px;"></i> 新增资讯</button>
+        <input type="text" id="search-articles" class="admin-search" placeholder="搜索资讯标题/分类..." oninput="renderAdminArticles()">
+      </div>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th class="sel-th" id="th-sel-articles" style="display:none;">选择</th><th>标题</th><th>分类</th><th>日期</th><th>操作</th></tr></thead>
+          <tbody id="admin-article-tbody"></tbody>
+        </table>
+      </div>
+      <div id="admin-article-pager" class="admin-pager"></div>
+    </div>
+
+    <!-- 救助申请管理面板 -->
+    <div id="admin-records-panel" style="display:none;">
+      <div class="admin-select-bar" id="sel-bar-records">
+        <label class="sel-all-label" id="sel-all-lbl-records"><input type="checkbox" id="sel-all-records" onchange="onToggleSelAll('records', this.checked)"> 全选</label>
+        <button type="button" id="btn-cancel-records" class="btn-sel-cancel" style="display:none;" onclick="onCancelSel('records')">取消</button>
+        <button type="button" id="btn-del-records" class="btn-sel-del" style="display:none;" onclick="batchDeleteSel('records')">删除</button>
+        <span class="sel-count" id="sel-count-records"></span>
+      </div>
+      <div class="admin-tabs" style="margin-bottom:20px;">
+        <button class="admin-tab" data-rform="stray" onclick="switchAdminRecordForm('stray', this)"><i class="fas fa-map-marker-alt" style="margin-right:6px;"></i> 发现流浪宠物</button>
+        <button class="admin-tab active" data-rform="adopt" onclick="switchAdminRecordForm('adopt', this)"><i class="fas fa-home" style="margin-right:6px;"></i> 领养申请</button>
+        <button class="admin-tab" data-rform="volunteer" onclick="switchAdminRecordForm('volunteer', this)"><i class="fas fa-hand-holding-heart" style="margin-right:6px;"></i> 志愿者报名</button>
+        <button class="admin-tab" data-rform="donations" onclick="switchAdminRecordForm('donations', this)"><i class="fas fa-gift" style="margin-right:6px;"></i> 捐赠申请</button>
+      </div>
+      <div id="records-form-view">
+      <div class="admin-toolbar">
+        <div></div>
+        <input type="text" id="search-records" class="admin-search" placeholder="搜索提交人/联系方式..." oninput="renderAdminRecords()">
+      </div>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead id="admin-record-thead">
+            <tr>
+              <th>姓名</th>
+              <th>意向宠物</th>
+              <th>养宠经验</th>
+              <th>补充说明</th>
+              <th>联系方式</th>
+              <th>审核状态</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="admin-record-tbody"></tbody>
+        </table>
+      </div>
+      <div id="admin-record-pager" class="admin-pager"></div>
+      </div><!-- /records-form-view -->
+      <div id="admin-donations-panel" style="display:none;">
+        <div class="admin-select-bar">
+          <label class="sel-all-label" id="sel-all-lbl-donations"><input type="checkbox" id="sel-all-donations" onchange="onToggleSelAll('donations', this.checked)"> 全选</label>
+          <button type="button" id="btn-cancel-donations" class="btn-sel-cancel" style="display:none;" onclick="onCancelSel('donations')">取消</button>
+          <button type="button" id="btn-del-donations" class="btn-sel-del" style="display:none;" onclick="batchDeleteSel('donations')">删除</button>
+          <span class="sel-count" id="sel-count-donations"></span>
+        </div>
+        <div class="admin-toolbar">
+          <div></div>
+          <input type="text" id="search-donations" class="admin-search" placeholder="搜索捐赠人/捐赠项目..." oninput="renderAdminDonations()">
+        </div>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th class="sel-th" id="th-sel-donations" style="display:none;">选择</th><th>捐赠项目</th>
+                <th>类型</th>
+                <th>捐赠人</th>
+                <th>联系方式</th>
+                <th>金额/数量</th>
+                <th>提交时间</th>
+                <th>审核状态</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="admin-donation-tbody"></tbody>
+          </table>
+        </div>
+        <div id="admin-donation-pager" class="admin-pager"></div>
+      </div>
+    </div>
+
+
+    <div id="admin-users-panel" style="display:none;">
+      <div class="admin-toolbar">
+        <input id="search-users" class="admin-search" placeholder="搜索用户名 / 邮箱" oninput="adminState.users.page=1;renderAdminUsers()">
+        <select id="filter-users-status" class="admin-search" style="width:auto;" onchange="adminState.users.page=1;renderAdminUsers()">
+          <option value="all">全部状态</option><option value="active">正常</option><option value="disabled">已停用</option>
+        </select>
+      </div>
+      <p class="section-sub">停用后用户将立即退出且无法登录，可随时恢复启用。管理员账号受保护。</p>
+      <div id="admin-users-error" class="login-error" role="alert"></div>
+      <div class="admin-table-wrap"><table class="admin-table">
+        <thead><tr><th>编号</th><th>用户名</th><th>邮箱</th><th>角色</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody id="admin-user-tbody"></tbody>
+      </table></div>
+      <div id="admin-user-pager" class="admin-pager"></div>
+    </div>
+    <!-- 系统公告管理面板 -->
+    <div id="admin-notices-panel" style="display:none;">
+      <div class="admin-select-bar">
+        <label class="sel-all-label" id="sel-all-lbl-notices"><input type="checkbox" id="sel-all-notices" onchange="onToggleSelAll('notices', this.checked)"> 全选</label>
+        <button type="button" id="btn-cancel-notices" class="btn-sel-cancel" style="display:none;" onclick="onCancelSel('notices')">取消</button>
+        <button type="button" id="btn-del-notices" class="btn-sel-del" style="display:none;" onclick="batchDeleteSel('notices')">删除</button>
+        <span class="sel-count" id="sel-count-notices"></span>
+      </div>
+      <div class="admin-toolbar">
+        <button class="btn btn-primary" style="padding:10px 24px;font-size:0.85rem;" onclick="openNoticeModal()"><i class="fas fa-plus" style="margin-right: 6px;"></i> 新增系统公告</button>
+        <input type="text" id="search-notices" class="admin-search" placeholder="搜索通知类型/内容..." oninput="renderAdminNotices()">
+      </div>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th class="sel-th" id="th-sel-notices" style="display:none;">选择</th><th>通知类型</th>
+              <th>通知内容</th>
+              <th>发布时间</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="admin-notice-tbody"></tbody>
+        </table>
+      </div>
+      <div id="admin-notice-pager" class="admin-pager"></div>
+    </div>
+  </div>
+</main>
+
+<!-- ================= 通用模态框 ================= -->
+<div class="modal-mask" id="modal-mask">
+  <div class="modal" id="modal-content"></div>
+</div>
+
+
+<!-- ================= 用户登录 / 注册 / 找回密码 ================= -->
+<div class="modal-mask" id="user-auth-mask">
+  <div class="auth-card">
+    <div class="auth-icon"><i class="fas fa-paw"></i></div>
+    <div class="auth-brand">欢迎来到<i>暖爪救助</i></div>
+    <div class="auth-segtabs">
+      <button type="button" class="auth-seg on" id="seg-login" onclick="switchAuthView('login')">登 录</button>
+      <button type="button" class="auth-seg" id="seg-register" onclick="switchAuthView('register')">注 册</button>
+    </div>
+
+    <div class="auth-view" id="auth-view-login">
+      <div class="login-error" id="auth-error-login"></div>
+      <form onsubmit="handleUserLogin(event)" novalidate>
+        <div class="af-item"><label>邮箱 / 用户名</label>
+          <input type="text" id="login-user" placeholder="请输入邮箱或用户名" autocomplete="username" required></div>
+        <div class="af-item"><label>密码</label>
+          <input type="password" id="login-pass" placeholder="请输入密码" autocomplete="current-password" required>
+          <div class="af-forgot"><a href="#" onclick="switchAuthView('reset');return false;">忘记密码？</a></div></div>
+        <button type="submit" class="af-submit">登 录</button>
+      </form>
+    </div>
+
+    <div class="auth-view" id="auth-view-register" style="display:none;">
+      <div class="login-error" id="auth-error-register"></div>
+      <form onsubmit="handleUserRegister(event)" novalidate>
+        <div class="af-item"><label>用户名</label>
+          <input type="text" id="reg-user" placeholder="请输入用户名" autocomplete="username" required></div>
+        <div class="af-item"><label>邮箱</label>
+          <input type="email" id="reg-email" placeholder="请输入有效邮箱" autocomplete="email" required></div>
+        <div class="af-item"><label>密码</label>
+          <input type="password" id="reg-pass" placeholder="设置至少6位密码" autocomplete="new-password" minlength="6" maxlength="12" required></div>
+        <button type="submit" class="af-submit">注 册</button>
+      </form>
+    </div>
+
+    <div class="auth-view" id="auth-view-reset" style="display:none;">
+      <div class="login-error" id="auth-error-reset"></div>
+      <form id="reset-form" onsubmit="handleUserReset(event)" novalidate>
+        <div class="af-item"><label>用户名 / 邮箱</label>
+          <input type="text" id="reset-user" placeholder="请输入注册时的用户名或邮箱" required></div>
+        <div class="af-item" id="reset-old-item"><label for="reset-old-pass">原密码</label><input type="password" id="reset-old-pass" placeholder="请输入原密码" autocomplete="current-password" maxlength="12" required></div>
+        <div class="af-item" id="reset-new-item" hidden><label for="reset-pass">新密码</label>
+          <input type="password" id="reset-pass" placeholder="设置至少6位新密码" minlength="6" maxlength="12" autocomplete="new-password" disabled required></div>
+        <button type="submit" class="af-submit">确认</button>
+      </form>
+    </div>
+
+    <div class="af-back" onclick="closeUserAuth()">← 返回首页</div>
+  </div>
+</div>
+
+<!-- ================= 登录成功提示 ================= -->
+<div class="login-success-toast" id="login-success-toast">
+  <span class="check-icon"><i class="fas fa-check"></i></span>
+  <span>登录成功！</span>
+</div>
+
+<!-- ================= 回到顶部按钮 ================= -->
+<button class="back-to-top" id="backToTopBtn" aria-label="回到顶部" onclick="scrollToTop()">
+  <i class="fas fa-arrow-up"></i>
+</button>
+
+<!-- ================= 页脚 ================= -->
+<footer class="footer" id="global-footer">
+  <div class="container">
+    <p>暖爪救助 · 让领养代替购买，让生命不再流浪</p>
+    <p style="margin-top:8px; font-size:0.8rem; opacity:0.5;">©<span class="js-year"></span>·本平台所展示的内容及救助信息，基于公开渠道进行搜寻，无法保证信息的真实性，请注意辨别。 </p>
+    <script>
+      document.querySelectorAll('.js-year').forEach(function (el) {
+        el.textContent = new Date().getFullYear();
+      });
+    </script>
+  </div>
+</footer>
+ <script src="storage.js"></script>
+ <script src="Pet.js"></script>
+</body>
+</html>

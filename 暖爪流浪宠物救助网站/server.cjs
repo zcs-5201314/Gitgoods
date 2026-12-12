@@ -144,9 +144,42 @@ if(req.method==='POST'){let text='',size=0;for await(const chunk of req){size+=c
 
  if(publicRequest && url.pathname==='/api/read'){
    const k=url.searchParams.get('key');
-   if(k===keys.donations)
-     return send((get(k)||[]).filter(x=>
-       !!u&&x.owner===u.username.toLowerCase()));
+   
+   // DONATION_PUBLIC_FIX_V1
+   if(k===keys.donations){
+     const owner=u?.username.toLowerCase();
+     const safe=value=>String(value??'')
+       .replace(/[&<>"']/g,c=>({
+         '&':'&amp;','<':'&lt;','>':'&gt;',
+         '"':'&quot;',"'":'&#39;'
+       }[c]));
+     const result=[];
+     for(const d of get(k)||[]){
+       if(!d||typeof d!=='object')continue;
+       if(owner && d.owner===owner){
+         result.push(d);
+       }else if(d.status==='已通过'){
+         const date=String(d.month||d.date||'');
+         const match=date.match(/^(\d{4})[-/](\d{1,2})/);
+         const month=match
+           ? match[1]+'-'+match[2].padStart(2,'0')
+           : '';
+         result.push({
+           id:safe(d.id),
+           status:'已通过',
+           name:safe(Array.from(String(d.name||''))[0]||'爱')+'**',
+           phone:'',
+           item:safe(d.item),
+           kind:safe(d.kind),
+           amount:safe(d.amount),
+           month,
+           date:month
+         });
+       }
+     }
+     return send(result);
+   }
+
    if(k===keys.notices)
      return send((get(k)||[]).filter(x=>
        (x.type||'平台通知')==='平台通知' ||

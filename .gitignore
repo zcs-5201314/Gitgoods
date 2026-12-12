@@ -1,0 +1,11 @@
+
+# Production secrets and runtime data
+**/data/
+**/*.sqlite
+**/*.sqlite-*
+**/*.db
+**/*.env
+**/.env*
+**/.proxy-secret
+**/*credentials*
+**/backups/

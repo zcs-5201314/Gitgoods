@@ -36,8 +36,123 @@ async function main(){
  await Promise.all((get(keys.pets)||[]).map(async pet=>{if(!pet.img.startsWith('/image/'))try{pet.img=await storeImage(pet.img);const pets=get(keys.pets);pets.find(x=>x.id===pet.id).img=pet.img;put(keys.pets,pets);}catch(e){console.error('图片待下载',pet.name,e.message);}}));
  function sweep(){const expired=new Set((get(keys.donations)||[]).filter(x=>x.status==='已驳回'&&x.rejectedAt&&Date.now()-x.rejectedAt>=86400000).map(x=>String(x.id)));if(!expired.size)return;db.exec('BEGIN');try{put(keys.donations,get(keys.donations).filter(x=>!expired.has(String(x.id))));put(keys.notices,(get(keys.notices)||[]).filter(x=>!expired.has(String(x.sourceId))));db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');console.error(e);}}sweep();setInterval(sweep,30000).unref();
  const server=http.createServer(async(req,res)=>{const send=(data,status=200)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));};try{
- const url=new URL(req.url,'http://localhost');if(req.method==='POST'&&req.headers.origin&&req.headers.origin!=='http://'+req.headers.host)fail('请求来源无效',403);
- if(url.pathname.startsWith('/api/')){if(!['/api/read','/api/stats'].includes(url.pathname)&&req.method!=='POST')fail('需要POST请求',405);const u=user(req);let b={};if(req.method==='POST'){let text='',size=0;for await(const chunk of req){size+=chunk.length;if(size>15*1024*1024)fail('请求过大',413);text+=chunk;}b=JSON.parse(text||'{}');}
+
+ // PUBLIC_AUTH_SECURITY_V1
+ const publicRequest=(
+ fs.existsSync(path.join(root,'data','.proxy-secret')) &&
+ req.headers['x-warmpaw-public']===
+ fs.readFileSync(path.join(root,'data','.proxy-secret'),'utf8').trim()
+);
+ const expectedOrigin=publicRequest
+   ? 'https://www.zhihuiyuweilai.site'
+   : 'http://'+req.headers.host;
+
+ if(publicRequest){
+   const originalSetHeader=res.setHeader.bind(res);
+   res.setHeader=(name,value)=>{
+     if(String(name).toLowerCase()==='set-cookie'){
+       const secure=v=>String(v)+'; Secure';
+       value=Array.isArray(value)?value.map(secure):secure(value);
+     }
+     return originalSetHeader(name,value);
+   };
+ }
+ const url=new URL(req.url,'http://localhost');if(req.method==='POST'&&req.headers.origin&&req.headers.origin!==expectedOrigin)fail('请求来源无效',403);
+ if(url.pathname.startsWith('/api/')){
+ if(publicRequest && req.method==='POST'){
+   if(req.headers.origin!==expectedOrigin)fail('请求来源无效',403);
+   if(!(req.headers['content-type']||'').toLowerCase().startsWith('application/json'))
+     fail('仅接受JSON请求',415);
+ }
+if(!['/api/read','/api/stats'].includes(url.pathname)&&req.method!=='POST')fail('需要POST请求',405);
+ const u=user(req);
+ if(publicRequest &&
+    (u?.role==='admin'||url.pathname.startsWith('/api/admin/')))
+   fail('管理员功能仅允许内网访问',403);
+ let b={};
+if(req.method==='POST'){let text='',size=0;for await(const chunk of req){size+=chunk.length;if(size>15*1024*1024)fail('请求过大',413);text+=chunk;}b=JSON.parse(text||'{}');}
+ if(publicRequest && req.method==='POST'){
+   if(!b||typeof b!=='object'||Array.isArray(b))
+     fail('请求格式错误');
+
+   function plain(value,depth=0){
+     if(depth>12)fail('数据过于复杂');
+     if(typeof value==='string'){
+       if(value.length>10000 ||
+          /[<>"'`\\\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value))
+         fail('请使用纯文本，不要包含HTML、引号或反斜杠');
+     }else if(Array.isArray(value)){
+       if(value.length>500)fail('数据过多');
+       value.forEach(v=>plain(v,depth+1));
+     }else if(value&&typeof value==='object'){
+       for(const [k,v] of Object.entries(value)){
+         if(['__proto__','constructor','prototype'].includes(k))
+           fail('字段无效');
+         plain(v,depth+1);
+       }
+     }
+   }
+
+   if(url.pathname==='/api/register'){
+     plain(b.username);plain(b.email);
+     if(typeof b.username!=='string'||b.username.length>30||
+        typeof b.email!=='string'||b.email.length>254||
+        typeof b.password!=='string'||
+        b.password.length<6||b.password.length>128)
+       fail('请输入有效用户名、邮箱及6至128位密码');
+   }
+   if(url.pathname==='/api/login' ||
+      url.pathname.startsWith('/api/password/')){
+     if(typeof b.account!=='string'||b.account.length>254)
+       fail('账号格式错误');
+     for(const key of ['password','oldPassword'])
+       if(b[key]!==undefined &&
+          (typeof b[key]!=='string'||b[key].length>128))
+         fail('密码格式错误');
+   }
+
+   if(url.pathname==='/api/write'){
+     if(!u)fail('请先登录',401);
+     if([keys.records,keys.donations].includes(b.k)){
+       if(b.remove||!Array.isArray(b.value))fail('申请格式错误');
+       const ids=new Set((get(b.k)||[]).map(x=>String(x.id)));
+       const added=b.value.filter(x=>x&&
+         !ids.has(String(x.id)));
+       if(added.length!==1)fail('每次只能提交一条新申请');
+       const record=added[0];
+       if(typeof record!=='object'||Array.isArray(record)||
+          !['string','number'].includes(typeof record.id)||
+          !String(record.id)||String(record.id).length>100)
+         fail('申请编号无效');
+       plain(record);
+       if(b.k===keys.records &&
+          !['发现流浪宠物','领养申请','志愿者报名'].includes(record.type))
+         fail('申请类型无效');
+       // 后端只接受新增项，不信任客户端带回的旧数据。
+       b.value=[record];
+     }else if(b.k===keys.notices){
+       if(b.remove||!Array.isArray(b.value))fail('通知格式错误');
+       // 只传递编号和已读状态。
+       b.value=b.value.map(n=>({id:String(n.id),read:!!n.read}));
+     }else if(b.k==='warmpaw_current_page'){
+       plain(b.value);
+     }else{
+       fail('该数据不允许通过公网修改',403);
+     }
+   }
+ }
+
+ if(publicRequest && url.pathname==='/api/read'){
+   const k=url.searchParams.get('key');
+   if(k===keys.donations)
+     return send((get(k)||[]).filter(x=>
+       !!u&&x.owner===u.username.toLowerCase()));
+   if(k===keys.notices)
+     return send((get(k)||[]).filter(x=>
+       (x.type||'平台通知')==='平台通知' ||
+       (!!u&&x.owner===u.username.toLowerCase())));
+ }
+
  if(url.pathname==='/api/stats'){const passed=(get(keys.records)||[]).filter(x=>x.status==='已通过');return send({adopted:passed.filter(x=>x.type==='领养申请').length,rescued:passed.filter(x=>x.type==='发现流浪宠物').length,volunteer:passed.filter(x=>x.type==='志愿者报名').length});}
  if(url.pathname==='/api/read') {const k=url.searchParams.get('key');if(k==='warmpaw_current_user')return send(publicUser(u));if(k==='warmpaw_users')fail('禁止读取账号库',403);if(publicKeys.has(k)||k==='nuangzhao_stats_v2')return send(view(k,u));return send(u?JSON.parse(db.prepare('SELECT value FROM prefs WHERE user_id=? AND key=?').get(u.id,k)?.value||'null'):null);}
  if(url.pathname==='/api/notices/delete'){
@@ -51,7 +166,7 @@ async function main(){
  if(url.pathname==='/api/password/verify'||url.pathname==='/api/password/change'){
  if(typeof b.account!=='string'||typeof b.oldPassword!=='string'||!b.oldPassword||b.oldPassword.length>128)fail('请填写有效的账号和原密码');
  const row=db.prepare('SELECT * FROM users WHERE username=? OR email=?').get(b.account.trim(),b.account.trim());
- if(!row||row.disabled||!check(b.oldPassword,row.password))fail('用户名、邮箱或原密码错误',401);
+ if(publicRequest&&row?.role==='admin')fail('该账号仅允许内网操作',403);if(!row||row.disabled||!check(b.oldPassword,row.password))fail('用户名、邮箱或原密码错误',401);
  if(url.pathname.endsWith('/verify'))return send({ok:true});
  if(typeof b.password!=='string'||b.password.length<6||b.password.length>128)fail('新密码长度须为6—128位');
  db.exec('BEGIN IMMEDIATE');try{
@@ -101,7 +216,7 @@ async function main(){
  }
 
  if(url.pathname==='/api/register'){const {username,email,password}=b;if(!/^[\p{L}\p{N}_-]{2,30}$/u.test(username||'')||!/^\S+@\S+\.\S+$/.test(email||'')||typeof password!=='string'||password.length<6||password.length>128)fail('请输入2—30位用户名、有效邮箱和至少6位密码');if(db.prepare('SELECT id FROM users WHERE username IN (?,?) OR email IN (?,?)').get(username,email,username,email))fail('用户名或邮箱已注册');db.prepare('INSERT INTO users(username,email,password) VALUES(?,?,?)').run(username,email,hashPassword(password));return send({ok:true});}
- if(url.pathname==='/api/login'){const row=db.prepare('SELECT * FROM users WHERE username=? OR email=?').get(b.account,b.account);if(!row||!check(String(b.password),row.password))fail('账号或密码错误',401);if(row.disabled)fail('该账号已停用，请联系管理员',403);const token=crypto.randomBytes(32).toString('hex');db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(token,row.id,Date.now()+7*86400000);res.setHeader('Set-Cookie','wp_session='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800');return send(publicUser(row));}
+ if(url.pathname==='/api/login'){const row=db.prepare('SELECT * FROM users WHERE username=? OR email=?').get(b.account,b.account);if(publicRequest&&row?.role==='admin')fail('该账号仅允许内网登录',403);if(!row||!check(String(b.password),row.password))fail('账号或密码错误',401);if(row.disabled)fail('该账号已停用，请联系管理员',403);const token=crypto.randomBytes(32).toString('hex');db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(token,row.id,Date.now()+7*86400000);res.setHeader('Set-Cookie','wp_session='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800');return send(publicUser(row));}
  if(url.pathname==='/api/logout'||url.pathname==='/api/deactivate'){if(url.pathname.endsWith('deactivate')){if(!u||u.role==='admin')fail('只能注销当前普通用户',403);db.exec('BEGIN IMMEDIATE');try{const owner=u.username.toLowerCase(),ids=new Set();for(const k of [keys.records,keys.donations]){const list=get(k)||[];list.filter(x=>x.owner===owner).forEach(x=>ids.add(String(x.id)));put(k,list.filter(x=>x.owner!==owner));}put(keys.notices,(get(keys.notices)||[]).filter(x=>x.owner!==owner&&!ids.has(String(x.sourceId))));db.prepare('DELETE FROM users WHERE id=?').run(u.id);db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}cleanup();db.exec('VACUUM');res.setHeader('Clear-Site-Data','"cache", "cookies", "storage"');}else if(u)db.prepare('DELETE FROM sessions WHERE token=?').run((req.headers.cookie||'').match(/wp_session=([a-f0-9]+)/)?.[1]);res.setHeader('Set-Cookie','wp_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');return send({ok:true});}
  if(url.pathname==='/api/write'){if(!u)fail('请先登录',401);const{k,value,remove}=b;if(k==='warmpaw_users'||k==='warmpaw_current_user')fail('禁止修改认证信息',403);if(!publicKeys.has(k)&&k!=='nuangzhao_stats_v2'){if(remove)db.prepare('DELETE FROM prefs WHERE user_id=? AND key=?').run(u.id,k);else db.prepare('INSERT OR REPLACE INTO prefs VALUES(?,?,?)').run(u.id,k,JSON.stringify(value));return send({ok:true});}
  if(remove)fail('不能直接清空公共数据',403);if(!Array.isArray(value)&&k!=='nuangzhao_stats_v2')fail('数据格式错误');let next=value;
@@ -109,6 +224,9 @@ async function main(){
  if(k===keys.pets)for(const pet of next)pet.img=await storeImage(pet.img);put(k,next);return send({ok:true});}
  fail('接口不存在',404);}
  if(req.method!=='GET'&&req.method!=='HEAD')fail('请求方法无效',405);let name=decodeURIComponent(url.pathname);if(name==='/')name='/index.html';if(!staticPaths.has(name)&&!/^\/image\/[a-f0-9]{64}\.(png|jpg|gif|webp|avif|svg)$/.test(name))fail('文件不存在',404);const file=path.join(root,name);if(!fs.existsSync(file))fail('文件不存在',404);const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.gif':'image/gif','.webp':'image/webp','.avif':'image/avif','.svg':'image/svg+xml'};res.writeHead(200,{'Content-Type':mime[path.extname(file)],'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});const asset=db.prepare('SELECT body FROM assets WHERE name=?').get(name);if(asset)res.end(Buffer.from(asset.body));else fs.createReadStream(file).pipe(res);
- }catch(e){send({error:e.message},e.status||400);}});
+ }catch(e){
+ const status=Number.isInteger(e.status)&&e.status>=400&&e.status<=599?e.status:400;
+ send({error:e.status?e.message:'请求无效或处理失败'},status);
+}});
  server.listen(Number(process.env.PORT||3000),'127.0.0.1',()=>console.log('暖爪网站：http://localhost:'+(process.env.PORT||3000)));}
 main().catch(e=>{console.error(e);process.exitCode=1;});

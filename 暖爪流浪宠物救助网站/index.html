@@ -19,14 +19,14 @@
     <a class="logo" href="#" onclick="goPage('home');return false;">
       <span class="logo-mark"></span> 暖爪救助
     </a>
-    <div class="nav-links">
+    <div class="nav-links" id="primary-nav-links">
       <a href="#" onclick="goPage('home');return false;">首页</a>
       <a href="#" onclick="goPage('pets');return false;">宠物信息</a>
       <a href="#" onclick="goPage('rescue');return false;">救助互动</a>
       <a href="#" onclick="goPage('articles');return false;">资讯</a>
       <a href="#" onclick="goPage('about');return false;">关于我们</a>
     </div>
-    <div style="display:flex;align-items:center;gap:12px;">
+    <div class="nav-actions" style="display:flex;align-items:center;gap:12px;">
       <div class="msg-wrap" id="msg-wrap">
         <button class="msg-btn" onclick="toggleMsgPanel(event)" title="消息通知"><i class="fas fa-bell"></i><span class="msg-badge" id="msg-badge">0</span></button>
         <div class="msg-panel" id="msg-panel">
@@ -64,6 +64,13 @@
             <div class="user-menu-item" id="user-menu-logout" onclick="askLogout()"><i class="fas fa-sign-out-alt" style="margin-right:8px;"></i>退出登录</div>
           </div>
         </div>
+      <button class="nav-toggle" type="button"
+        aria-label="打开导航菜单"
+        aria-controls="primary-nav-links"
+        aria-expanded="false"
+        onclick="toggleMobileNav(event)">
+        <i class="fas fa-bars" aria-hidden="true"></i>
+      </button>
     </div>
   </div>
 </nav>

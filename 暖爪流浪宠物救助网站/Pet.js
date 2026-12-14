@@ -241,7 +241,35 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') clos
 /* ============================================================
    页面路由
    ============================================================ */
+function toggleMobileNav(event) {
+  if (event) event.stopPropagation();
+  const menu = document.getElementById('primary-nav-links');
+  const button = document.querySelector('.nav-toggle');
+  if (!menu || !button) return;
+  const opened = menu.classList.toggle('open');
+  button.setAttribute('aria-expanded', String(opened));
+  button.setAttribute('aria-label', opened ? '关闭导航菜单' : '打开导航菜单');
+  const icon = button.querySelector('i');
+  if (icon) icon.className = opened ? 'fas fa-times' : 'fas fa-bars';
+}
+
+function closeMobileNav() {
+  const menu = document.getElementById('primary-nav-links');
+  const button = document.querySelector('.nav-toggle');
+  if (!menu || !button) return;
+  menu.classList.remove('open');
+  button.setAttribute('aria-expanded', 'false');
+  button.setAttribute('aria-label', '打开导航菜单');
+  const icon = button.querySelector('i');
+  if (icon) icon.className = 'fas fa-bars';
+}
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') closeMobileNav();
+});
+
 function goPage(name) {
+  closeMobileNav();
   // 离开救助互动页面时重置所有表单已填写的信息
   var _activePage = document.querySelector('.page.active');
   if (_activePage && _activePage.id === 'page-rescue' && name !== 'rescue') {
@@ -920,7 +948,7 @@ function askLogout() {
   `;
   document.body.appendChild(mask);
   mask.querySelector('.cancel').onclick = () => mask.remove();
-  mask.querySelector('.ok').onclick = () => { 
+  mask.querySelector('.ok').onclick = () => {
     mask.remove();
     api('/api/logout', {});                 // 只调接口，不 reload
     showSuccessToast('退出成功！期待您的下次归来', 2000); };  // 先弹提示
@@ -2237,11 +2265,11 @@ function validateDonateField(id){
     case 'd-amount':
       if(v==='') return isMoney ? '请输入有效的金额（元）' : '请输入有效的物资数量（件）';
 
-      
-    
+
+
       if (!/^(\d+(\.\d+)?|\.\d+)$/.test(v)) return '请输入有效的数字';
-      
-      
+
+
 
        // 去掉整数部分前导零，但保留单个 0
       v = v.replace(/^0+(?=\d)/, '');
@@ -2258,9 +2286,9 @@ function validateDonateField(id){
       if(isMoney){
         // 先自动截断为两位小数，再回写到输入框
         var fixed = truncateMoney(v, 2);
-        if(fixed !== v){ 
-          el.value = fixed; 
-          v = fixed; 
+        if(fixed !== v){
+          el.value = fixed;
+          v = fixed;
         }
         return /^\d+(\.\d{1,2})?$/.test(v) ? '' : '金额最多保留两位小数';
       }
@@ -2368,8 +2396,8 @@ function handleDonateSubmit(e) {
     id: 'd_' + Date.now(),
     name: name, phone: phone, kind: kind, item: item,
     owner: _currentOwnerKey(),
-    amount: amount, month: currentMonthStr(), 
-    date: new Date().toLocaleString('zh-CN'), 
+    amount: amount, month: currentMonthStr(),
+    date: new Date().toLocaleString('zh-CN'),
     status: '待审核'
   });
   saveDonationsList(list);
